@@ -3,43 +3,61 @@ package postgres
 import (
 	"context"
 	"database/sql"
-	"sync"
+	"encoding/json"
 
 	"github.com/yourorg/bot-platform-template/internal/core/domain"
 )
 
-// MessageLogRepository is in-memory stub over real Postgres boundary.
+// MessageLogRepository persists message records in Postgres.
 type MessageLogRepository struct {
-	db      *sql.DB
-	mu      sync.Mutex
-	records []domain.MessageRecord
+	db *sql.DB
 }
 
 func NewMessageLogRepository(db *sql.DB) *MessageLogRepository {
-	return &MessageLogRepository{db: db, records: make([]domain.MessageRecord, 0, 16)}
+	_ = ensureSchema(db)
+	return &MessageLogRepository{db: db}
 }
 
-func (r *MessageLogRepository) SaveInbound(_ context.Context, record domain.MessageRecord) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.records = append(r.records, record)
-	return nil
+func (r *MessageLogRepository) SaveInbound(ctx context.Context, record domain.MessageRecord) error {
+	return r.insert(ctx, record)
 }
 
-func (r *MessageLogRepository) SaveOutbound(_ context.Context, record domain.MessageRecord) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.records = append(r.records, record)
-	return nil
+func (r *MessageLogRepository) SaveOutbound(ctx context.Context, record domain.MessageRecord) error {
+	return r.insert(ctx, record)
 }
 
-func (r *MessageLogRepository) UpdateDeliveryStatus(_ context.Context, messageID string, status string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for i := range r.records {
-		if r.records[i].MessageID == messageID {
-			r.records[i].Status = status
-		}
+func (r *MessageLogRepository) UpdateDeliveryStatus(ctx context.Context, messageID string, status string) error {
+	const q = `UPDATE message_logs SET status = $1 WHERE message_id = $2`
+	_, err := r.db.ExecContext(ctx, q, status, messageID)
+	return err
+}
+
+func (r *MessageLogRepository) insert(ctx context.Context, record domain.MessageRecord) error {
+	if record.Metadata == nil {
+		record.Metadata = map[string]any{}
 	}
-	return nil
+	metaRaw, err := json.Marshal(record.Metadata)
+	if err != nil {
+		return err
+	}
+	const q = `
+INSERT INTO message_logs (id, direction, platform, account_id, conversation_id, message_id, text, status, occurred_at, metadata_json)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (id)
+DO UPDATE SET direction = EXCLUDED.direction, platform = EXCLUDED.platform, account_id = EXCLUDED.account_id,
+conversation_id = EXCLUDED.conversation_id, message_id = EXCLUDED.message_id, text = EXCLUDED.text,
+status = EXCLUDED.status, occurred_at = EXCLUDED.occurred_at, metadata_json = EXCLUDED.metadata_json`
+	_, err = r.db.ExecContext(ctx, q,
+		record.ID,
+		record.Direction,
+		record.Platform,
+		record.AccountID,
+		record.ConversationID,
+		record.MessageID,
+		record.Text,
+		record.Status,
+		record.OccurredAt,
+		metaRaw,
+	)
+	return err
 }

@@ -36,7 +36,7 @@ func NewServerApp(ctx context.Context) (*ServerApp, error) {
 
 	logger := observability.NewLogger(cfg.LogLevel)
 
-	dbConn, err := db.NewPostgres(cfg.PostgresDSN)
+	dbConn, err := db.Open(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap db: %w", err)
 	}

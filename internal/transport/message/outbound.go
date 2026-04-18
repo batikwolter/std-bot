@@ -13,6 +13,14 @@ type Action struct {
 	Metadata map[string]any
 }
 
+// Document carries file payloads for transports that support document/file messages.
+type Document struct {
+	Filename string
+	MimeType string
+	Data     []byte
+	Caption  string
+}
+
 // OutboundMessage is canonical outbound message contract.
 type OutboundMessage struct {
 	AccountID       string
@@ -20,6 +28,7 @@ type OutboundMessage struct {
 	ReplyToMessage  string
 	Text            string
 	Attachments     []Attachment
+	Document        *Document
 	Mentions        []string
 	Actions         []Action
 	Metadata        map[string]any

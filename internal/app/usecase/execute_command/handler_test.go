@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/yourorg/bot-platform-template/internal/app/usecase/generate_invoice_document"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/reply_message"
 	"github.com/yourorg/bot-platform-template/internal/transport/event"
 )
@@ -17,6 +18,12 @@ func (f *fakeReplier) Execute(_ context.Context, req reply_message.Request) (rep
 	return reply_message.Response{}, nil
 }
 
+type fakeInvoiceGenerator struct{}
+
+func (fakeInvoiceGenerator) Execute(_ context.Context, _ generate_invoice_document.Request) (generate_invoice_document.Response, error) {
+	return generate_invoice_document.Response{}, nil
+}
+
 type noopLogger struct{}
 
 func (noopLogger) Info(string, map[string]any)         {}
@@ -25,7 +32,7 @@ func (noopLogger) Error(string, error, map[string]any) {}
 
 func TestExecutePingRepliesPong(t *testing.T) {
 	replier := &fakeReplier{}
-	h := NewHandler(replier, noopLogger{})
+	h := NewHandler(replier, fakeInvoiceGenerator{}, noopLogger{})
 
 	evt := event.InboundEvent{
 		EventID:      "evt-1",

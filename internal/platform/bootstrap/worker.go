@@ -9,11 +9,13 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/ai"
 	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/messaging/whatsapp/gowa"
-	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/persistence/postgres"
+	pgrepo "github.com/yourorg/bot-platform-template/internal/adapters/secondary/persistence/postgres"
+	sqliterepo "github.com/yourorg/bot-platform-template/internal/adapters/secondary/persistence/sqlite"
 	queueadapter "github.com/yourorg/bot-platform-template/internal/adapters/secondary/queue/asynq"
 	"github.com/yourorg/bot-platform-template/internal/app/policy"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/audit_event"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/execute_command"
+	"github.com/yourorg/bot-platform-template/internal/app/usecase/generate_invoice_document"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/handle_fallback"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/handle_message"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/ingest_event"
@@ -21,6 +23,7 @@ import (
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/parse_command"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/reply_message"
 	"github.com/yourorg/bot-platform-template/internal/app/usecase/send_message"
+	"github.com/yourorg/bot-platform-template/internal/core/ports"
 	"github.com/yourorg/bot-platform-template/internal/platform/cache"
 	"github.com/yourorg/bot-platform-template/internal/platform/config"
 	"github.com/yourorg/bot-platform-template/internal/platform/db"
@@ -43,7 +46,7 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	}
 	logger := observability.NewLogger(cfg.LogLevel)
 
-	dbConn, err := db.NewPostgres(cfg.PostgresDSN)
+	dbConn, err := db.Open(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap db: %w", err)
 	}
@@ -54,18 +57,22 @@ func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
 	}
 
 	aiClient := ai.NewClient()
-	_ = aiClient // TODO: integrate in command handlers when needed.
+	_ = aiClient // TODO: integrate AI path into dedicated command/usecase.
 
-	messageRepo := postgres.NewMessageLogRepository(dbConn)
-	_ = postgres.NewSessionStore(dbConn) // TODO: wire into workflow/resolution use cases.
+	messageRepo, sessionStore, invoiceRepo, err := buildPersistence(cfg.DBBackend, dbConn)
+	if err != nil {
+		return nil, err
+	}
+	_ = sessionStore // TODO: wire into workflow/resolution use cases.
 
-	gowaClient := gowa.NewClient(cfg.GOWABaseURL, cfg.GOWAAPIKey)
-	messenger := gowa.NewSender(gowaClient, logger)
+	gowaClient := gowa.NewClient(cfg.GOWABaseURL, cfg.GOWAAPIKey, cfg.GOWAUsername, cfg.GOWAPassword)
+	messenger := gowa.NewSender(gowaClient, logger, gowa.SenderConfig{MessageEndpoint: cfg.GOWAMsgPath, FileEndpoint: cfg.GOWAFilePath})
 
 	sendMessageUC := send_message.NewHandler(messenger, logger)
 	replyMessageUC := reply_message.NewHandler(messenger, logger)
 	parseCommandUC := parse_command.NewHandler()
-	executeCommandUC := execute_command.NewHandler(replyMessageUC, logger)
+	invoiceUC := generate_invoice_document.NewHandler(invoiceRepo, logger)
+	executeCommandUC := execute_command.NewHandler(replyMessageUC, invoiceUC, logger)
 	fallbackUC := handle_fallback.NewHandler(sendMessageUC, logger)
 	handleMessageUC := handle_message.NewHandler(parseCommandUC, executeCommandUC, fallbackUC, logger)
 	ingestMessageReceivedUC := ingest_message_received.NewHandler(handleMessageUC, logger)
@@ -96,4 +103,15 @@ func (a *WorkerApp) Shutdown() error {
 		firstErr = err
 	}
 	return firstErr
+}
+
+func buildPersistence(backend string, dbConn *sql.DB) (ports.MessageLogRepository, ports.SessionStore, ports.InvoiceRepository, error) {
+	switch backend {
+	case "postgres":
+		return pgrepo.NewMessageLogRepository(dbConn), pgrepo.NewSessionStore(dbConn), pgrepo.NewInvoiceRepository(dbConn), nil
+	case "sqlite":
+		return sqliterepo.NewMessageLogRepository(dbConn), sqliterepo.NewSessionStore(dbConn), sqliterepo.NewInvoiceRepository(dbConn), nil
+	default:
+		return nil, nil, nil, fmt.Errorf("unsupported db backend: %s", backend)
+	}
 }

@@ -9,9 +9,12 @@ services:
     environment:
       APP_HTTP_ADDR: ":8080"
       APP_REDIS_ADDR: "redis:6379"
+      APP_DB_BACKEND: "postgres"
       APP_POSTGRES_DSN: "postgres://postgres:postgres@postgres:5432/bot?sslmode=disable"
       APP_GOWA_BASE_URL: "http://gowa:3100"
       APP_GOWA_API_KEY: "dev-key"
+      APP_GOWA_SEND_MESSAGE_PATH: "/send/message"
+      APP_GOWA_SEND_FILE_PATH: "/send/file"
     depends_on:
       - redis
       - postgres
@@ -28,9 +31,12 @@ services:
     command: ["go", "run", "./cmd/worker"]
     environment:
       APP_REDIS_ADDR: "redis:6379"
+      APP_DB_BACKEND: "postgres"
       APP_POSTGRES_DSN: "postgres://postgres:postgres@postgres:5432/bot?sslmode=disable"
       APP_GOWA_BASE_URL: "http://gowa:3100"
       APP_GOWA_API_KEY: "dev-key"
+      APP_GOWA_SEND_MESSAGE_PATH: "/send/message"
+      APP_GOWA_SEND_FILE_PATH: "/send/file"
     depends_on:
       - redis
       - postgres

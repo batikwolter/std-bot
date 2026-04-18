@@ -51,6 +51,13 @@ Worker flow:
 5. if inbound text is `ping`, worker replies `pong` through `core/ports.Messenger`
 6. GOWA sender adapter sends outbound payload
 
+## Implemented Vertical Slice: Invoice PDF (`inv`)
+
+1. User sends command prefix: `inv customer=<name> item=<name> qty=<int> price=<number> [currency=<code>]`
+2. Worker parses command and runs `generate_invoice_document` use case
+3. Use case builds a PDF invoice and stores it through `InvoiceRepository`
+4. Messenger sends the generated PDF back through GOWA `/send/file` endpoint
+
 ## Folder Responsibilities
 
 - `cmd/bot-server`: thin HTTP ingress process
@@ -93,6 +100,13 @@ Run server and worker locally without dockerized Go runtime:
 - `gowa`
 - `redis`
 - `postgres`
+
+Environment knobs:
+- `APP_DB_BACKEND=postgres|sqlite`
+- `APP_POSTGRES_DSN=...` (postgres mode)
+- `APP_SQLITE_PATH=./data/bot.db` (sqlite mode)
+- `APP_GOWA_SEND_MESSAGE_PATH=/send/message`
+- `APP_GOWA_SEND_FILE_PATH=/send/file`
 
 ## Extension Guide (Discord/Slack)
 

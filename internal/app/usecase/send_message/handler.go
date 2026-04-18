@@ -16,6 +16,7 @@ type Request struct {
 	AccountID      string
 	ConversationID string
 	Text           string
+	Document       *message.Document
 	Metadata       map[string]any
 }
 
@@ -30,6 +31,7 @@ func (h *Handler) Execute(ctx context.Context, req Request) (Response, error) {
 		AccountID:      req.AccountID,
 		ConversationID: req.ConversationID,
 		Text:           req.Text,
+		Document:       req.Document,
 		Metadata:       req.Metadata,
 	}
 	if err := h.messenger.Send(ctx, msg); err != nil {

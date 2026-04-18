@@ -24,8 +24,13 @@ func (h *Handler) Execute(req Request) (Response, error) {
 		return Response{}, nil
 	}
 
-	if strings.EqualFold(text, "ping") {
+	normalized := strings.ToLower(text)
+	if normalized == "ping" {
 		return Response{Command: "ping", IsCommand: true}, nil
+	}
+	if normalized == "inv" || strings.HasPrefix(normalized, "inv ") {
+		args := strings.Fields(strings.TrimSpace(text[3:]))
+		return Response{Command: "inv", Args: args, IsCommand: true}, nil
 	}
 
 	if !strings.HasPrefix(text, "/") {
