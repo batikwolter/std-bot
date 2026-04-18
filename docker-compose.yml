@@ -1,0 +1,66 @@
+services:
+  bot-server:
+    image: golang:1.22
+    container_name: bot-server
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: ["go", "run", "./cmd/bot-server"]
+    environment:
+      APP_HTTP_ADDR: ":8080"
+      APP_REDIS_ADDR: "redis:6379"
+      APP_POSTGRES_DSN: "postgres://postgres:postgres@postgres:5432/bot?sslmode=disable"
+      APP_GOWA_BASE_URL: "http://gowa:3100"
+      APP_GOWA_API_KEY: "dev-key"
+    depends_on:
+      - redis
+      - postgres
+      - gowa
+    ports:
+      - "8080:8080"
+
+  worker:
+    image: golang:1.22
+    container_name: worker
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: ["go", "run", "./cmd/worker"]
+    environment:
+      APP_REDIS_ADDR: "redis:6379"
+      APP_POSTGRES_DSN: "postgres://postgres:postgres@postgres:5432/bot?sslmode=disable"
+      APP_GOWA_BASE_URL: "http://gowa:3100"
+      APP_GOWA_API_KEY: "dev-key"
+    depends_on:
+      - redis
+      - postgres
+      - gowa
+
+  gowa:
+    image: ghcr.io/aldinokemal/go-whatsapp-web-multidevice:latest
+    container_name: gowa
+    environment:
+      APP_PORT: "3100"
+    ports:
+      - "3100:3100"
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: bot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
