@@ -31,6 +31,80 @@ Dependency direction:
 - core <- app <- adapters/platform/wiring
 - provider-specific DTOs and HTTP payloads remain at adapter edge
 
+## Architecture Mindset
+
+This project is built as a modular monolith with strict ports-and-adapters boundaries:
+- domain and ports define stable internal contracts
+- use cases orchestrate behavior without provider coupling
+- adapters translate external systems to canonical contracts
+- platform/bootstrap wires dependencies without leaking infrastructure into business logic
+
+```mermaid
+flowchart LR
+    EXT[External Systems<br/>WhatsApp/GOWA, DB, Redis] --> ADP[Adapters]
+    ADP --> TRANS[Canonical Transport Contracts]
+    TRANS --> APP[App Use Cases + Policies + Workflows]
+    APP --> CORE[Core Domain + Ports]
+    CORE --> APP
+    APP --> ADP
+    ADP --> EXT
+```
+
+## How To Code (Structure Walkthrough)
+
+When adding a feature, move top-down by responsibility, not by provider:
+1. start from canonical contract or domain model
+2. add or update use case orchestration
+3. implement adapter translation and IO
+4. wire in bootstrap
+5. test mapper + use case + integration path
+
+```mermaid
+flowchart TD
+    A[Feature Request] --> B{Transport-facing?}
+    B -- Yes --> C[internal/transport]
+    B -- No --> D[internal/core/domain]
+    C --> E[internal/core/ports if needed]
+    D --> E
+    E --> F[internal/app/usecase]
+    F --> G[internal/adapters/secondary]
+    F --> H[internal/adapters/primary/http]
+    G --> I[internal/platform/bootstrap wiring]
+    H --> I
+    I --> J[test/contract + test/integration + usecase tests]
+```
+
+## Big Picture (Small Repo vs Big System)
+
+In isolation, this repo is one reusable bot execution unit.
+In a larger system, it acts as a channel-agnostic automation service behind API gateways, event buses, and shared data platforms.
+
+```mermaid
+flowchart LR
+    subgraph EnterpriseSystem[Big System]
+      API[API Gateway / Internal Services]
+      BUS[Event Bus]
+      OBS[Central Observability]
+      DATA[Data Platform / BI]
+    end
+
+    subgraph BotTemplateRepo[This Project (Small Unit)]
+      SERVER[bot-server]
+      WORKER[worker]
+      APPMOD[App Use Cases + Workflows]
+      ADAPTERS[Messaging/Queue/Persistence Adapters]
+    end
+
+    API --> SERVER
+    SERVER --> BUS
+    BUS --> WORKER
+    WORKER --> APPMOD
+    APPMOD --> ADAPTERS
+    ADAPTERS --> DATA
+    SERVER --> OBS
+    WORKER --> OBS
+```
+
 ## Execution Model
 
 Inbound flow:
