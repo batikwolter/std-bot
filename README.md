@@ -2,6 +2,8 @@
 
 This repository is a production-minded Go boilerplate for a multi-channel bot platform using Hexagonal architecture.
 
+It is designed to be used as a GitHub organization template, so defaults and structure prioritize reuse across teams.
+
 It is not a WhatsApp-specific bot codebase. WhatsApp (`aldinokemal/go-whatsapp-web-multidevice`) is integrated as one replaceable transport gateway adapter.
 
 ## Why GOWA Is Adapter-Only
@@ -74,6 +76,13 @@ Worker flow:
 - no junk-drawer `utils/helpers/services` packages
 - app/core never depend on provider DTOs
 - keep webhook layer thin and async-first
+
+## Template Governance
+
+- preserve architecture boundaries; avoid structural churn
+- keep defaults generic, configurable, and provider-replaceable
+- avoid machine-local or organization-private paths in committed docs/scripts
+- treat new capabilities as modular additions, not repo-shape rewrites
 
 ## Local Development
 

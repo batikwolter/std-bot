@@ -1,0 +1,44 @@
+name: Template Quality Gates
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l $(find cmd internal test -name '*.go'))"
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Architecture boundaries
+        run: ./scripts/check_architecture.sh
+
+      - name: Template hygiene
+        run: ./scripts/check_template_hygiene.sh
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build binaries
+        run: go build ./cmd/bot-server ./cmd/worker

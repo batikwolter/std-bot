@@ -1,11 +1,10 @@
 package webhook
 
 import (
-	"encoding/json"
+	"io"
 	stdhttp "net/http"
 
 	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/messaging/whatsapp/gowa"
-	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/messaging/whatsapp/gowa/dto"
 	"github.com/yourorg/bot-platform-template/internal/core/ports"
 )
 
@@ -26,14 +25,14 @@ func (h *WhatsAppHandler) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request
 		return
 	}
 
-	var payload dto.WebhookPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		h.logger.Error("webhook decode failed", err, nil)
+	rawBody, err := io.ReadAll(r.Body)
+	if err != nil {
+		h.logger.Error("webhook read failed", err, nil)
 		w.WriteHeader(stdhttp.StatusBadRequest)
 		return
 	}
 
-	evt, err := gowa.MapInboundWebhook(payload)
+	evt, err := gowa.MapInboundWebhookJSON(rawBody)
 	if err != nil {
 		h.logger.Error("webhook map failed", err, nil)
 		w.WriteHeader(stdhttp.StatusBadRequest)

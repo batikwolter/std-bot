@@ -1,12 +1,22 @@
 package gowa
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/yourorg/bot-platform-template/internal/adapters/secondary/messaging/whatsapp/gowa/dto"
 	"github.com/yourorg/bot-platform-template/internal/transport/event"
 )
+
+// MapInboundWebhookJSON decodes provider payload inside gowa boundary, then maps to canonical event.
+func MapInboundWebhookJSON(raw []byte) (event.InboundEvent, error) {
+	var payload dto.WebhookPayload
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return event.InboundEvent{}, fmt.Errorf("decode gowa webhook: %w", err)
+	}
+	return MapInboundWebhook(payload)
+}
 
 // MapInboundWebhook is anti-corruption boundary: GOWA DTO -> canonical inbound event.
 func MapInboundWebhook(in dto.WebhookPayload) (event.InboundEvent, error) {

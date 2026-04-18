@@ -1,4 +1,4 @@
-.PHONY: run run-server run-worker up down test fmt tidy migrate
+.PHONY: run run-server run-worker up down test fmt tidy migrate check-arch check-template check
 
 run:
 	@echo "Start both processes in separate terminals"
@@ -22,6 +22,14 @@ test:
 
 fmt:
 	gofmt -w ./cmd ./internal ./test
+
+check-arch:
+	./scripts/check_architecture.sh
+
+check-template:
+	./scripts/check_template_hygiene.sh
+
+check: check-arch check-template test
 
 tidy:
 	go mod tidy
