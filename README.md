@@ -81,14 +81,14 @@ In a larger system, it acts as a channel-agnostic automation service behind API 
 
 ```mermaid
 flowchart LR
-    subgraph EnterpriseSystem[Big System]
+    subgraph EnterpriseSystem["Big System"]
       API[API Gateway / Internal Services]
       BUS[Event Bus]
       OBS[Central Observability]
       DATA[Data Platform / BI]
     end
 
-    subgraph BotTemplateRepo[This Project (Small Unit)]
+    subgraph BotTemplateRepo["This Project (Small Unit)"]
       SERVER[bot-server]
       WORKER[worker]
       APPMOD[App Use Cases + Workflows]
