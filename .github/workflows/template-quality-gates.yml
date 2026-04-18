@@ -32,10 +32,10 @@ jobs:
           fi
 
       - name: Architecture boundaries
-        run: ./scripts/check_architecture.sh
+        run: bash ./scripts/check_architecture.sh
 
       - name: Template hygiene
-        run: ./scripts/check_template_hygiene.sh
+        run: bash ./scripts/check_template_hygiene.sh
 
       - name: Test
         run: go test ./...
