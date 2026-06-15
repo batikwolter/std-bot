@@ -151,6 +151,22 @@ Worker flow:
 - app/core never depend on provider DTOs
 - keep webhook layer thin and async-first
 
+## Architecture Boundary Enforcement
+
+Compile-time import tests prevent layer violations:
+
+```bash
+go test ./internal/... -run "Test(Core|Transport|App|Adapters)DoesNot"
+```
+
+Boundary rules:
+- **core**: no imports from adapters, app, transport, or platform
+- **transport**: no imports from adapters, app, or platform
+- **app**: no imports from adapters or platform
+- **adapters**: may import core and transport, but not app or platform
+
+Violations fail at `go test`, not at code review.
+
 ## Template Governance
 
 - preserve architecture boundaries; avoid structural churn
