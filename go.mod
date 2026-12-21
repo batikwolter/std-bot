@@ -6,7 +6,7 @@ require (
 	github.com/hibiken/asynq v0.25.1
 	github.com/jackc/pgx/v5 v5.6.0
 	github.com/jung-kurt/gofpdf v1.16.2
-	github.com/redis/go-redis/v9 v9.7.0
+	github.com/redis/go-redis/v9 v9.7.3
 	modernc.org/sqlite v1.49.1
 )
 
